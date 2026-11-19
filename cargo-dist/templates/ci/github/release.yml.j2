@@ -23,12 +23,7 @@
 
 name: Release
 
-{{%- if root_permissions %}}
-permissions:
-  {{%- for perm_name in root_permissions %}}
-  {{{ perm_name }}}: {{{root_permissions[perm_name].level|default(root_permissions[perm_name])}}}{{%- if root_permissions[perm_name].comment is defined %}} # {{{root_permissions[perm_name].comment | replace("\r\n", " ") | replace("\n", " ") | safe }}} {{%- endif %}}
-  {{%- endfor %}}
-{{%- endif %}}
+permissions: {}
 
 {{%- if release_branch %}}
 
