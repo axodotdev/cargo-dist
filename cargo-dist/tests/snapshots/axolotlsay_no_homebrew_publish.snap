@@ -4037,6 +4037,10 @@ jobs:
           echo "artifacts uploaded and released successfully"
           cat dist-manifest.json
           echo "manifest=$(jq -c "." dist-manifest.json)" >> "$GITHUB_OUTPUT"
+          # A GitHub Release created by this job needs this copy, as downloading
+          # the upload below right away can miss it.
+          mkdir -p artifacts
+          cp dist-manifest.json artifacts/dist-manifest.json
       - name: "Upload dist-manifest.json"
         uses: actions/upload-artifact@v7
         with:
@@ -4054,10 +4058,6 @@ jobs:
         run: |
           # Remove the granular manifests
           rm -f artifacts/*-dist-manifest.json
-          # Use the dist-manifest.json this job just wrote. The download above
-          # can list this run's artifacts before the upload of it shows up,
-          # which would leave it out of the release.
-          cp dist-manifest.json artifacts/dist-manifest.json
       - name: Create GitHub Release
         env:
           PRERELEASE_FLAG: "${{ fromJson(steps.host.outputs.manifest).announcement_is_prerelease && '--prerelease' || '' }}"
