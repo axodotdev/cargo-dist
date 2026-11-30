@@ -2140,10 +2140,10 @@ function WebProxyFromEnvironment {
     }
     if (-not [string]::IsNullOrWhiteSpace($noProxy)) {
         if ($noProxy.Split(",") | Where-Object { $_.Trim() -eq "*" }) {
-            # A bare "*" bypasses every host. An empty proxy would leave the
-            # system proxy in place, so bypass everything instead.
-            $webProxy.BypassList = [string[]]@(".*")
-            return $webProxy
+            # A bare "*" means no proxying at all. A proxy with no address sends
+            # requests directly; returning nothing would leave the caller on the
+            # system proxy instead of disabling it.
+            return New-Object System.Net.WebProxy
         }
         $bypassList = @(NoProxyBypassList -NoProxy $noProxy)
         if ($bypassList.Count -gt 0) {
