@@ -1,6 +1,44 @@
 # Unreleased
 
-Nothing Yet!
+## GitHub Windows ARM64 support
+
+dist now supports native `aarch64-pc-windows-msvc` by default for [`github` backends](https://github.com/actions/runner-images/blob/main/images/windows/Windows11-Arm64-Readme.md).
+
+
+# Version 0.34.0 (2026-11-01)
+
+This release upgrades the aarch64-apple-darwin runner to macos-14.
+
+- impl @20jasper [feat: default Apple Silicon builds to macos-15](https://github.com/axodotdev/cargo-dist/pull/2555)
+
+
+
+# Version 0.33.1 (2026-10-21)
+
+This release updates several dependencies.
+
+
+# Version 0.33.0 (2026-09-10)
+
+This release includes several new features and a change to the shell installers in certain environments.
+
+## Azure Artifact Signing for Windows binaries and installers
+
+We now include support for codesigning Windows binaries and installers using [Azure Artifact Signing](https://azure.microsoft.com/en-us/products/artifact-signing). For more information, see [the docs](https://axodotdev.github.io/cargo-dist/book/supplychain-security/signing/windows.html#azure-artifact-signing-quickstart).
+
+This currently only supports x86_64 Windows targets, and doesn't support aarch64 Windows targets or non-Windows targets.
+
+- impl @blyedev [Add Azure signing support and improve workflow for releases](https://github.com/axodotdev/cargo-dist/pull/2396)
+
+## Shell installers now place `env` helper alongside receipts for flat installs
+
+In previous versions of dist, we would place the `env` helper scripts which add your program to the user's `PATH` alongside the binary when using a "flat" install layout. ("Flat" layouts consist of only a single directory, as opposed to the default "hierarchical" layout that places binaries in a "bin" subdirectory.) Beginning with dist 0.33.0, we instead place the `env` script in the app-specific config path alongside the install receipt. By default, this is `~/.config/$APP_NAME`. If users had installed a previous version of your app, newer versions of the installer will migrate old `env` files to the new location in addition to updating the user's dotfiles.
+
+-impl @Gankra [Install env scripts in receipts dir instead of bin dir](https://github.com/axodotdev/cargo-dist/pull/2423)
+
+## Fixes
+
+- impl @ntBre [Include `--repo` in both `gh attestation` commands](https://github.com/axodotdev/cargo-dist/pull/2498)
 
 
 # Version 0.32.0 (2026-05-21)
@@ -110,7 +148,7 @@ Thanks to @zachstence for handling the rimraf/glob upgrade!
 # Version 0.30.1 (2025-10-29)
 
 * Bump default x64 macos runners to macos-15-intel (macos-13 is deprecated)
-* In order to avoid overly broad permissions, GitHub attestations permissions scope is moved to the job level. 
+* In order to avoid overly broad permissions, GitHub attestations permissions scope is moved to the job level.
 * Don't run host job if plan fails
 
 # Version 0.30.0 (2025-09-07)
@@ -123,7 +161,7 @@ Previous versions of dist produced uncompressed ZIP archives which meant that th
 
 - impl @trim21 [feat: enable compression on zip](https://github.com/axodotdev/axoasset/pull/312)
 
-In previous versions, ZIP archives were only suitable for Windows binaries because they didn't preserve executable permissions. ZIP archives now correctly preserve extended Unix permissions. 
+In previous versions, ZIP archives were only suitable for Windows binaries because they didn't preserve executable permissions. ZIP archives now correctly preserve extended Unix permissions.
 
 - impl @mistydemeo [fix: preserve Unix permissions in ZIPs](https://github.com/axodotdev/axoasset/pull/311)
 

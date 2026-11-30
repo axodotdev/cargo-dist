@@ -58,21 +58,6 @@ class {{ formula_class }} < Formula
 
   BINARY_ALIASES = {{ inner.bin_aliases | tojson(indent=2) | indent(2) }}
 
-  def target_triple
-    cpu = Hardware::CPU.arm? ? "aarch64" : "x86_64"
-    os = OS.mac? ? "apple-darwin" : "unknown-linux-gnu"
-
-    "#{cpu}-#{os}"
-  end
-
-  def install_binary_aliases!
-    BINARY_ALIASES[target_triple.to_sym].each do |source, dests|
-      dests.each do |dest|
-        bin.install_symlink bin/source.to_s => dest
-      end
-    end
-  end
-
   def install
     {%- macro install_fragment(frag, cond) %}
     {%- if frag %}
@@ -94,7 +79,12 @@ class {{ formula_class }} < Formula
     {{- install_fragment(arm64_linux, "OS.linux? && Hardware::CPU.arm?") }}
     {{- install_fragment(x86_64_linux, "OS.linux? && Hardware::CPU.intel?") }}
 
-    install_binary_aliases!
+    target_triple = "#{Hardware::CPU.arm? ? "aarch64" : "x86_64"}-#{OS.mac? ? "apple-darwin" : "unknown-linux-gnu"}"
+    BINARY_ALIASES[target_triple.to_sym].each do |source, dests|
+      dests.each do |dest|
+        bin.install_symlink bin/source.to_s => dest
+      end
+    end
 
     # Homebrew will automatically install these, so we don't need to do that
     doc_files = Dir["README.*", "readme.*", "LICENSE", "LICENSE.*", "CHANGELOG.*"]

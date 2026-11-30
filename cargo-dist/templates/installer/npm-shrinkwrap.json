@@ -12,10 +12,10 @@
         "detect-libc": "^2.1.2"
       },
       "devDependencies": {
-        "prettier": "^3.9.6"
+        "prettier": "^3.10.1"
       },
       "engines": {
-        "node": ">=14.14",
+        "node": ">=14.18",
         "npm": ">=6"
       }
     },
@@ -29,9 +29,9 @@
       }
     },
     "node_modules/prettier": {
-      "version": "3.9.6",
-      "resolved": "https://registry.npmjs.org/prettier/-/prettier-3.9.6.tgz",
-      "integrity": "sha512-OpN0zzVdiaiAhxpuuj5efpIS4sY9j7bY6uR5mnj5yPzGkdkjNKSJeUThPb60Jw29QuAZgA4o+/iB49kFiaBX6g==",
+      "version": "3.10.1",
+      "resolved": "https://registry.npmjs.org/prettier/-/prettier-3.10.1.tgz",
+      "integrity": "sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==",
       "dev": true,
       "license": "MIT",
       "bin": {
