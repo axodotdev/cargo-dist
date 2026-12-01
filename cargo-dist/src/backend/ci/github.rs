@@ -18,7 +18,7 @@ use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use crate::config::GithubPermissionWithoutComment;
+use crate::config::{GithubPermissionWithComments, GithubPermissionWithoutComment};
 use crate::{
     backend::{diff_files, templates::TEMPLATE_CI_GITHUB},
     build_wrapper_for_cross,
@@ -300,11 +300,15 @@ impl GithubCiInfo {
                 GithubPermissionMap::from_iter([
                     (
                         "id-token".to_owned(),
-                        GithubPermission::WithoutComment(GithubPermissionWithoutComment::Write),
+                        GithubPermission::WithComment(GithubPermissionWithComments::Write {
+                            comment: "Provided to custom publish jobs by default.".to_owned(),
+                        }),
                     ),
                     (
                         "packages".to_owned(),
-                        GithubPermission::WithoutComment(GithubPermissionWithoutComment::Write),
+                        GithubPermission::WithComment(GithubPermissionWithComments::Write {
+                            comment: "Provided to custom publish jobs by default.".to_owned(),
+                        }),
                     ),
                 ])
             });

@@ -4134,8 +4134,8 @@ jobs:
     secrets: inherit
     # publish jobs get escalated permissions
     permissions:
-      "id-token": "write"
-      "packages": "write"
+      "id-token": "write" # Provided to custom publish jobs by default.
+      "packages": "write" # Provided to custom publish jobs by default.
 
   custom-custom-task-2:
     needs:
@@ -4148,8 +4148,8 @@ jobs:
     secrets: inherit
     # publish jobs get escalated permissions
     permissions:
-      "id-token": "write"
-      "packages": "write"
+      "id-token": "write" # Provided to custom publish jobs by default.
+      "packages": "write" # Provided to custom publish jobs by default.
 
   announce:
     needs:
