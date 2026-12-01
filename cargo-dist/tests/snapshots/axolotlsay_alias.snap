@@ -3115,8 +3115,7 @@ class Package {
         // process.exit(null) becomes 0 and falsely reports success.
         if (result.status === null) {
           const signals = require("os").constants.signals;
-          const signalCode =
-            result.signal && signals ? signals[result.signal] : undefined;
+          const signalCode = result.signal ? signals[result.signal] : undefined;
           process.exit(typeof signalCode === "number" ? 128 + signalCode : 1);
         }
 
