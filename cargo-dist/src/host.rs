@@ -85,7 +85,13 @@ impl<'a> DistGraphBuilder<'a> {
         } else {
             Some(hosting)
         };
-        self.inner.hosting = select_hosting(self.workspaces, announcing, hosting, Some(&ci), self.inner.config.repository.as_deref())?;
+        self.inner.hosting = select_hosting(
+            self.workspaces,
+            announcing,
+            hosting,
+            Some(&ci),
+            self.inner.config.repository.as_deref(),
+        )?;
         // If we don't think we can host things, don't bother
         let Some(hosting) = &self.inner.hosting else {
             return Ok(());
