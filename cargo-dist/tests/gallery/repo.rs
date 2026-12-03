@@ -91,6 +91,11 @@ impl TestOptions {
     pub fn shell_user_owned_env(&self, app_name: &str) -> bool {
         self.options(app_name).shell_user_owned_env
     }
+
+    #[cfg(target_family = "unix")]
+    pub fn shell_install_dir_on_path(&self, app_name: &str) -> Option<&str> {
+        self.options(app_name).shell_install_dir_on_path.as_deref()
+    }
 }
 
 #[derive(Debug, Default)]
@@ -106,6 +111,10 @@ pub struct AppOverrides {
     pub bin_aliases: Option<Vec<String>>,
     pub shell_legacy_env_migration: bool,
     pub shell_user_owned_env: bool,
+    /// The install dir as the user wrote it in their PATH (relative to $HOME).
+    /// It's put on PATH before running the shell installer, which shouldn't
+    /// edit any rcfiles then.
+    pub shell_install_dir_on_path: Option<String>,
 }
 
 static EMPTY_OVERRIDES: AppOverrides = AppOverrides {
@@ -117,6 +126,7 @@ static EMPTY_OVERRIDES: AppOverrides = AppOverrides {
     bin_aliases: None,
     shell_legacy_env_migration: false,
     shell_user_owned_env: false,
+    shell_install_dir_on_path: None,
 };
 
 impl<'a, Tools> std::ops::Deref for TestContext<'a, Tools> {

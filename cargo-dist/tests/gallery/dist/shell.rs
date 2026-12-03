@@ -46,6 +46,7 @@ impl AppResult {
             let xdg_data_home = tempdir.join(".local/share");
             let test_legacy_env_migration = ctx.options.shell_legacy_env_migration(app_name);
             let test_user_owned_env = ctx.options.shell_user_owned_env(app_name);
+            let install_dir_on_path = ctx.options.shell_install_dir_on_path(app_name);
             assert!(
                 !(test_legacy_env_migration && test_user_owned_env),
                 "shell migration fixtures are mutually exclusive"
@@ -56,6 +57,12 @@ impl AppResult {
                     app_name,
                     expected_bin_dir,
                 )?)
+            } else if let Some(install_dir_on_path) = install_dir_on_path {
+                Some(format!(
+                    "{}:{}",
+                    tempdir.join(install_dir_on_path),
+                    std::env::var("PATH").unwrap_or_default()
+                ))
             } else {
                 if test_user_owned_env {
                     seed_user_owned_env_install(&tempdir, app_name, expected_bin_dir)?;
@@ -63,7 +70,7 @@ impl AppResult {
                 None
             };
 
-            let _output = script.output_checked(|cmd| {
+            let output = script.output_checked(|cmd| {
                 let cmd = cmd
                     .env("HOME", &tempdir)
                     .env("ZDOTDIR", &tempdir)
@@ -106,11 +113,25 @@ impl AppResult {
             };
 
             assert!(bin_dir.exists(), "bin dir wasn't created");
-            for rcfile in rcfiles {
-                assert!(rcfile.exists(), "{} wasn't created", rcfile);
+            if install_dir_on_path.is_some() {
+                // The install dir was already on PATH, so there was nothing to set up
+                for rcfile in rcfiles {
+                    assert!(!rcfile.exists(), "{} was created", rcfile);
+                }
+                assert!(!env_script.exists(), "env script was created");
+                assert!(!fish_env_script.exists(), "fish env script was created");
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                assert!(
+                    !stderr.contains("shadowed"),
+                    "installer reported shadowed bins:\n{stderr}"
+                );
+            } else {
+                for rcfile in rcfiles {
+                    assert!(rcfile.exists(), "{} wasn't created", rcfile);
+                }
+                assert!(env_script.exists(), "env script wasn't created");
+                assert!(fish_env_script.exists(), "fish env script wasn't created");
             }
-            assert!(env_script.exists(), "env script wasn't created");
-            assert!(fish_env_script.exists(), "fish env script wasn't created");
 
             if test_legacy_env_migration {
                 assert_legacy_env_migrated(
@@ -140,6 +161,11 @@ impl AppResult {
                     .expect("failed to run bin");
                 assert!(bin.version().is_some(), "failed to get app version");
                 eprintln!("installer.sh worked!");
+
+                if install_dir_on_path.is_some() {
+                    // No env script was written
+                    continue;
+                }
 
                 // Check that sourcing the env script works (puts the right thing on path)
                 eprintln!("checking env script..");
