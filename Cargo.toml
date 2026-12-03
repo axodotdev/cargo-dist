@@ -68,6 +68,7 @@ current_platform = "0.2.0"
 color-backtrace = "0.7.2"
 backtrace = "0.3.76"
 target-lexicon = "0.13.2"
+indexmap = { version = "2.11.4", features = ["serde"] }
 
 [workspace.metadata.release]
 shared-version = true

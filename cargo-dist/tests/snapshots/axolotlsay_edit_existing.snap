@@ -3214,13 +3214,15 @@ install(false);
 
 ================ axolotlsay-npm-package.tar.gz/package/npm-shrinkwrap.json ================
 {
-  "lockfileVersion": 3,
   "name": "@axodotdev/axolotlsay",
+  "version": "0.2.2",
+  "lockfileVersion": 3,
+  "requires": true,
   "packages": {
     "": {
-      "bin": {
-        "axolotlsay": "run-axolotlsay.js"
-      },
+      "name": "@axodotdev/axolotlsay",
+      "version": "0.2.2",
+      "hasInstallScript": true,
       "dependencies": {
         "detect-libc": "^2.1.2"
       },
@@ -3231,73 +3233,50 @@ install(false);
         "node": ">=14.18",
         "npm": ">=6"
       },
-      "hasInstallScript": true,
       "license": "MIT OR Apache-2.0",
-      "name": "@axodotdev/axolotlsay",
-      "version": "0.2.2"
+      "bin": {
+        "axolotlsay": "run-axolotlsay.js"
+      }
     },
     "node_modules/detect-libc": {
-      "engines": {
-        "node": ">=8"
-      },
+      "version": "2.1.2",
+      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
       "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
       "license": "Apache-2.0",
-      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
-      "version": "2.1.2"
+      "engines": {
+        "node": ">=8"
+      }
     },
     "node_modules/prettier": {
+      "version": "3.10.1",
+      "resolved": "https://registry.npmjs.org/prettier/-/prettier-3.10.1.tgz",
+      "integrity": "sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==",
+      "dev": true,
+      "license": "MIT",
       "bin": {
         "prettier": "bin/prettier.cjs"
       },
-      "dev": true,
       "engines": {
         "node": ">=14"
       },
       "funding": {
         "url": "https://github.com/prettier/prettier?sponsor=1"
-      },
-      "integrity": "sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==",
-      "license": "MIT",
-      "resolved": "https://registry.npmjs.org/prettier/-/prettier-3.10.1.tgz",
-      "version": "3.10.1"
+      }
     }
-  },
-  "requires": true,
-  "version": "0.2.2"
+  }
 }
 ================ axolotlsay-npm-package.tar.gz/package/package.json ================
 {
+  "name": "@axodotdev/axolotlsay",
+  "version": "0.2.2",
+  "repository": "https://github.com/axodotdev/axolotlsay.git",
+  "preferUnplugged": true,
   "artifactDownloadUrls": [
     "https://github.com/axodotdev/axolotlsay/releases/download/v0.2.2"
   ],
-  "author": "axodotdev <hello@axo.dev>",
-  "bin": {
-    "axolotlsay": "run-axolotlsay.js"
-  },
-  "dependencies": {
-    "detect-libc": "^2.1.2"
-  },
-  "description": "💬 a CLI for learning to distribute CLIs in rust",
-  "devDependencies": {
-    "prettier": "^3.10.1"
-  },
-  "engines": {
-    "node": ">=14.18",
-    "npm": ">=6"
-  },
   "glibcMinimum": {
     "major": 2,
     "series": 31
-  },
-  "homepage": "https://github.com/axodotdev/axolotlsay",
-  "license": "MIT OR Apache-2.0",
-  "name": "@axodotdev/axolotlsay",
-  "preferUnplugged": true,
-  "repository": "https://github.com/axodotdev/axolotlsay.git",
-  "scripts": {
-    "fmt": "prettier --write **/*.js",
-    "fmt:check": "prettier --check **/*.js",
-    "postinstall": "node ./install.js"
   },
   "supportedPlatforms": {
     "aarch64-apple-darwin": {
@@ -3343,10 +3322,31 @@ install(false);
       "zipExt": ".tar.gz"
     }
   },
-  "version": "0.2.2",
+  "scripts": {
+    "postinstall": "node ./install.js",
+    "fmt": "prettier --write **/*.js",
+    "fmt:check": "prettier --check **/*.js"
+  },
+  "engines": {
+    "node": ">=14.18",
+    "npm": ">=6"
+  },
   "volta": {
     "node": "18.14.1",
     "npm": "9.5.0"
+  },
+  "dependencies": {
+    "detect-libc": "^2.1.2"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  },
+  "description": "💬 a CLI for learning to distribute CLIs in rust",
+  "homepage": "https://github.com/axodotdev/axolotlsay",
+  "license": "MIT OR Apache-2.0",
+  "author": "axodotdev <hello@axo.dev>",
+  "bin": {
+    "axolotlsay": "run-axolotlsay.js"
   }
 }
 ================ axolotlsay-npm-package.tar.gz/package/run-axolotlsay.js ================
