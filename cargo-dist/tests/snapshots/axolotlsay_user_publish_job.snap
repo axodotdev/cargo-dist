@@ -3809,8 +3809,8 @@ CENSORED (see https://github.com/axodotdev/cargo-dist/issues/1477)  source.tar.g
 # title/body based on your changelogs.
 
 name: Release
-permissions:
-  "contents": "write"
+
+permissions: {}
 
 # This task will run whenever you push a git tag that looks like a version
 # like "1.0.0", "v0.1.0-prerelease.1", "my-app/0.1.0", "releases/v1.0.0", etc.
@@ -4134,8 +4134,8 @@ jobs:
     secrets: inherit
     # publish jobs get escalated permissions
     permissions:
-      "id-token": "write"
-      "packages": "write"
+      "id-token": "write" # Provided to custom publish jobs by default.
+      "packages": "write" # Provided to custom publish jobs by default.
 
   custom-custom-task-2:
     needs:
@@ -4148,8 +4148,8 @@ jobs:
     secrets: inherit
     # publish jobs get escalated permissions
     permissions:
-      "id-token": "write"
-      "packages": "write"
+      "id-token": "write" # Provided to custom publish jobs by default.
+      "packages": "write" # Provided to custom publish jobs by default.
 
   announce:
     needs:
