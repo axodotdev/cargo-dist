@@ -70,6 +70,7 @@ current_platform.workspace = true
 color-backtrace.workspace = true
 backtrace.workspace = true
 schemars.workspace = true
+indexmap.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
