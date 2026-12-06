@@ -852,9 +852,13 @@ install() {
 
     say "everything's installed!"
 
-    # Avoid modifying the users PATH if they are managing their PATH manually
+    # Avoid modifying the users PATH if they are managing their PATH manually.
+    # $_install_dir isn't necessarily normalized (e.g. "$XDG_DATA_HOME/../bin"),
+    # so also look for the normalized path, which is what PATH usually has.
+    local _normalized_install_dir
+    _normalized_install_dir="$(cd "$_install_dir" && pwd)" || _normalized_install_dir="$_install_dir"
     case :$PATH:
-      in *:$_install_dir:*) NO_MODIFY_PATH=1 ;;
+      in *:$_install_dir:*|*:$_normalized_install_dir:*) NO_MODIFY_PATH=1 ;;
          *) ;;
     esac
 
@@ -913,7 +917,7 @@ check_for_shadowed_bins() {
 
     for _bin_name in $_bins; do
         _shadow="$(command -v "$_bin_name")"
-        if [ -n "$_shadow" ] && [ "$_shadow" != "$_install_dir/$_bin_name" ]; then
+        if [ -n "$_shadow" ] && ! [ "$_shadow" -ef "$_install_dir/$_bin_name" ]; then
             _shadowed_bins="$_shadowed_bins $_bin_name"
         fi
     done
