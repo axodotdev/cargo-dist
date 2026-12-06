@@ -23,12 +23,7 @@
 
 name: Release
 
-{{%- if root_permissions %}}
-permissions:
-  {{%- for perm_name in root_permissions %}}
-  {{{ perm_name }}}: {{{ root_permissions[perm_name] }}}
-  {{%- endfor %}}
-{{%- endif %}}
+permissions: {}
 
 {{%- if release_branch %}}
 
@@ -107,6 +102,8 @@ jobs:
       tag-flag: ${{ !github.event.pull_request && format('--tag={0}', github.ref_name) || '' }}
       publishing: ${{ !github.event.pull_request }}
       {{%- endif %}}
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -162,7 +159,7 @@ jobs:
     {{%- if job.permissions %}}
     permissions:
       {{%- for perm_name in job.permissions %}}
-      {{{ perm_name }}}: {{{ job.permissions[perm_name] }}}
+      {{{ perm_name }}}: {{{job.permissions[perm_name].level|default(job.permissions[perm_name])}}}{{%- if job.permissions[perm_name].comment is defined %}} # {{{job.permissions[perm_name].comment | replace("\r\n", " ") | replace("\n", " ") | safe }}} {{%- endif %}}
       {{%- endfor %}}
     {{%- endif %}}
 {{%- endfor %}}
@@ -213,12 +210,14 @@ jobs:
       CODESIGN_CERTIFICATE_PASSWORD: ${{ secrets.CODESIGN_CERTIFICATE_PASSWORD }}
       CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
     {{%- endif %}}
-    {{%- if github_attestations is defined and github_attestations and github_attestations_phase == "build-local-artifacts" %}}
     permissions:
-      "attestations": "write"
-      "contents": "read"
-      "id-token": "write"
+    {{%- if github_attestations is defined and github_attestations and github_attestations_phase == "build-local-artifacts" %}}
+      "attestations": "write" # Required by `actions/attest` to persist the attestation.
     {{%- endif %}}
+    {{%- if ( github_attestations is defined and github_attestations and github_attestations_phase == "build-local-artifacts" ) or azure_windows_sign %}}
+      "id-token": "write" # Required by `actions/attest` to mint the OIDC token necessary to request a Sigstore signing certificate and/or by `azure/login` to log in via OIDC.
+    {{%- endif %}}
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - name: enable windows longpaths
         run: |
@@ -382,7 +381,7 @@ jobs:
     {{%- if job.permissions %}}
     permissions:
       {{%- for perm_name in job.permissions %}}
-      {{{ perm_name }}}: {{{ job.permissions[perm_name] }}}
+      {{{ perm_name }}}: {{{job.permissions[perm_name].level|default(job.permissions[perm_name])}}}{{%- if job.permissions[perm_name].comment is defined %}} # {{{job.permissions[perm_name].comment | replace("\r\n", " ") | replace("\n", " ") | safe }}} {{%- endif %}}
       {{%- endfor %}}
     {{%- endif %}}
 {{%- endfor %}}
@@ -401,6 +400,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/global-dist-manifest.json
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - uses: {{{actions["actions/checkout"] | safe }}}
         with:
@@ -493,7 +494,7 @@ jobs:
     {{%- if job.permissions %}}
     permissions:
       {{%- for perm_name in job.permissions %}}
-      {{{ perm_name }}}: {{{ job.permissions[perm_name] }}}
+      {{{ perm_name }}}: {{{job.permissions[perm_name].level|default(job.permissions[perm_name])}}}{{%- if job.permissions[perm_name].comment is defined %}} # {{{job.permissions[perm_name].comment | replace("\r\n", " ") | replace("\n", " ") | safe }}} {{%- endif %}}
       {{%- endfor %}}
     {{%- endif %}}
 {{%- endfor %}}
@@ -523,6 +524,11 @@ jobs:
       SSLDOTCOM_PASSWORD: ${{ secrets.SSLDOTCOM_PASSWORD }}
       SSLDOTCOM_CREDENTIAL_ID: ${{ secrets.SSLDOTCOM_CREDENTIAL_ID }}
       SSLDOTCOM_TOTP_SECRET: ${{ secrets.SSLDOTCOM_TOTP_SECRET }}
+    {{%- endif %}}
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
+    {{%- if azure_windows_sign %}}
+      "id-token": "write" # Required by `azure/login` to log in via OIDC.
     {{%- endif %}}
     steps:
       - uses: {{{actions["actions/checkout"] | safe }}}
@@ -603,11 +609,15 @@ jobs:
     runs-on: {{{ global_task.runner }}}
     outputs:
       val: ${{ steps.host.outputs.manifest }}
-    {{%- if github_attestations is defined and github_attestations and github_attestations_phase == "host" %}}
     permissions:
-      "attestations": "write"
-      "contents": "write"
-      "id-token": "write"
+    {{%- if github_attestations is defined and github_attestations and github_attestations_phase == "host" %}}
+      "attestations": "write" # Required by `actions/attest` to persist the attestation.
+      "id-token": "write" # Required by `actions/attest` to mint the OIDC token necessary to request a Sigstore signing certificate.
+    {{%- endif %}}
+    {{%- if "github" in hosting_providers and release_phase == "host" %}}
+      "contents": "write" # Required by `gh release create` to create a release.
+    {{%- else %}}
+      "contents": "read" # Required by `actions/checkout` in private repos.
     {{%- endif %}}
     steps:
       - uses: {{{actions["actions/checkout"] | safe }}}
@@ -678,7 +688,7 @@ jobs:
     {{%- if job.permissions %}}
     permissions:
       {{%- for perm_name in job.permissions %}}
-      {{{ perm_name }}}: {{{ job.permissions[perm_name] }}}
+      {{{ perm_name }}}: {{{job.permissions[perm_name].level|default(job.permissions[perm_name])}}}{{%- if job.permissions[perm_name].comment is defined %}} # {{{job.permissions[perm_name].comment | replace("\r\n", " ") | replace("\n", " ") | safe }}} {{%- endif %}}
       {{%- endfor %}}
     {{%- endif %}}
 {{%- endfor %}}
@@ -711,7 +721,7 @@ jobs:
     {{%- if job.permissions %}}
     permissions:
       {{%- for perm_name in job.permissions %}}
-      {{{ perm_name }}}: {{{ job.permissions[perm_name] }}}
+      {{{ perm_name }}}: {{{job.permissions[perm_name].level|default(job.permissions[perm_name])}}}{{%- if job.permissions[perm_name].comment is defined %}} # {{{job.permissions[perm_name].comment | replace("\r\n", " ") | replace("\n", " ") | safe }}} {{%- endif %}}
       {{%- endfor %}}
     {{%- endif %}}
 {{%- endfor %}}
@@ -747,11 +757,15 @@ jobs:
     {{%- for job in user_publish_jobs %}} && (needs.custom-{{{ job.name|safe }}}.result == 'skipped' || needs.custom-{{{ job.name|safe }}}.result == 'success') {{%- endfor %}}
     {{{- " }}" | safe }}}
     runs-on: {{{ global_task.runner }}}
-    {{%- if github_attestations is defined and github_attestations and github_attestations_phase == "announce" %}}
     permissions:
-      "attestations": "write"
-      "contents": "write"
-      "id-token": "write"
+    {{%- if github_attestations is defined and github_attestations and github_attestations_phase == "announce" %}}
+      "attestations": "write" # Required by `actions/attest` to persist the attestation.
+      "id-token": "write" # Required by `actions/attest` to mint the OIDC token necessary to request a Sigstore signing certificate.
+    {{%- endif %}}
+    {{%- if "github" in hosting_providers and release_phase == "announce" %}}
+      "contents": "write" # Required by `gh release create` to create a release.
+    {{%- else %}}
+      "contents": "read" # Required by `actions/checkout` in private repos.
     {{%- endif %}}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -777,7 +791,7 @@ jobs:
     {{%- if job.permissions %}}
     permissions:
       {{%- for perm_name in job.permissions %}}
-      {{{ perm_name }}}: {{{ job.permissions[perm_name] }}}
+      {{{ perm_name }}}: {{{job.permissions[perm_name].level|default(job.permissions[perm_name])}}}{{%- if job.permissions[perm_name].comment is defined %}} # {{{job.permissions[perm_name].comment | replace("\r\n", " ") | replace("\n", " ") | safe }}} {{%- endif %}}
       {{%- endfor %}}
     {{%- endif %}}
 {{%- endfor %}}

@@ -19,9 +19,8 @@ expression: self.payload
 # title/body based on your changelogs.
 
 name: Release
-permissions:
-  "contents": "write"
-  "id-token": "write"
+
+permissions: {}
 
 # This task will run whenever you push a git tag that looks like a version
 # like "1.0.0", "v0.1.0-prerelease.1", "my-app/0.1.0", "releases/v1.0.0", etc.
@@ -59,6 +58,8 @@ jobs:
       tag: ${{ !github.event.pull_request && github.ref_name || '' }}
       tag-flag: ${{ !github.event.pull_request && format('--tag={0}', github.ref_name) || '' }}
       publishing: ${{ !github.event.pull_request }}
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -119,6 +120,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
+    permissions:
+      "id-token": "write" # Required by `actions/attest` to mint the OIDC token necessary to request a Sigstore signing certificate and/or by `azure/login` to log in via OIDC.
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - name: enable windows longpaths
         run: |
@@ -192,6 +196,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/global-dist-manifest.json
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -241,6 +247,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/global-dist-manifest.json
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
+      "id-token": "write" # Required by `azure/login` to log in via OIDC.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -299,6 +308,8 @@ jobs:
     runs-on: "ubuntu-22.04"
     outputs:
       val: ${{ steps.host.outputs.manifest }}
+    permissions:
+      "contents": "write" # Required by `gh release create` to create a release.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -366,6 +377,8 @@ jobs:
     # "host" however must run to completion, no skipping allowed!
     if: ${{ always() && needs.host.result == 'success' }}
     runs-on: "ubuntu-22.04"
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
