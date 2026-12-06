@@ -2194,6 +2194,14 @@ jobs:
             echo "$HOME/.cargo/bin" >> $GITHUB_PATH
           fi
       - name: Install dist
+        if: ${{ matrix.install_dist.shell == 'sh' }}
+        # we specify bash to get pipefail; it guards against the `curl` command
+        # failing. otherwise `sh` won't catch that `curl` returned non-0
+        shell: bash
+        run: ${{ matrix.install_dist.run }}
+      - name: Install dist
+        if: ${{ matrix.install_dist.shell == 'pwsh' }}
+        shell: pwsh
         run: ${{ matrix.install_dist.run }}
       # Get the dist-manifest
       - name: Fetch local artifacts
