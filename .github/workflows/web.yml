@@ -59,7 +59,7 @@ jobs:
       - run: rustup install ${TOOLCHAIN} && rustup default
         env:
           TOOLCHAIN: stable
-      - uses: swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
       # Install mdbook plugins
       - name: Install mdbook plugins

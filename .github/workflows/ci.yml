@@ -70,7 +70,7 @@ jobs:
         env:
           TOOLCHAIN: stable
           COMPONENTS: clippy
-      - uses: swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
       - name: Run clippy
         env:
           RUSTFLAGS: "-Dwarnings"
@@ -90,7 +90,7 @@ jobs:
         env:
           TOOLCHAIN: stable
           COMPONENTS: rust-docs
-      - uses: swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
       - run: cargo doc --workspace --no-deps
 
   # Check for typos (exceptions are provided by the typos.toml)
@@ -125,7 +125,7 @@ jobs:
       - run: rustup install ${TOOLCHAIN} && rustup default
         env:
           TOOLCHAIN: ${{ matrix.rust }}
-      - uses: swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           key: ${{ matrix.os }}
       # install pnpm for npm runtests
