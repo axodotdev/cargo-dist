@@ -377,6 +377,8 @@ jobs:
       tag: ${{ (inputs.tag != 'dry-run' && inputs.tag) || '' }}
       tag-flag: ${{ inputs.tag && inputs.tag != 'dry-run' && format('--tag={0}', inputs.tag) || '' }}
       publishing: ${{ inputs.tag && inputs.tag != 'dry-run' }}
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -436,6 +438,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - name: enable windows longpaths
         run: |
@@ -498,6 +502,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/global-dist-manifest.json
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -548,6 +554,8 @@ jobs:
     runs-on: "ubuntu-22.04"
     outputs:
       val: ${{ steps.host.outputs.manifest }}
+    permissions:
+      "contents": "write" # Required by `gh release create` to create a release.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -615,6 +623,8 @@ jobs:
     # "host" however must run to completion, no skipping allowed!
     if: ${{ always() && needs.host.result == 'success' }}
     runs-on: "ubuntu-22.04"
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:

@@ -4066,6 +4066,8 @@ jobs:
       tag: ${{ !github.event.pull_request && github.ref_name || '' }}
       tag-flag: ${{ !github.event.pull_request && format('--tag={0}', github.ref_name) || '' }}
       publishing: ${{ !github.event.pull_request }}
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -4125,6 +4127,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - name: enable windows longpaths
         run: |
@@ -4187,6 +4191,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/global-dist-manifest.json
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -4237,6 +4243,8 @@ jobs:
     runs-on: "ubuntu-22.04"
     outputs:
       val: ${{ steps.host.outputs.manifest }}
+    permissions:
+      "contents": "read" # Required by `actions/checkout` in private repos.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -4361,9 +4369,9 @@ jobs:
     if: ${{ always() && needs.host.result == 'success' && (needs.publish-homebrew-formula.result == 'skipped' || needs.publish-homebrew-formula.result == 'success') && (needs.publish-npm.result == 'skipped' || needs.publish-npm.result == 'success') }}
     runs-on: "ubuntu-22.04"
     permissions:
-      "attestations": "write"
-      "contents": "write"
-      "id-token": "write"
+      "attestations": "write" # Required by `actions/attest` to persist the attestation.
+      "id-token": "write" # Required by `actions/attest` to mint the OIDC token necessary to request a Sigstore signing certificate.
+      "contents": "write" # Required by `gh release create` to create a release.
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
