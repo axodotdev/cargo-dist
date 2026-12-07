@@ -3,7 +3,8 @@
 use axoasset::{LocalAsset, SourceFile};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_dist_schema::{ArtifactId, GlibcVersion, TripleName};
-use serde::Serialize;
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
 
 use super::InstallerInfo;
 use crate::{
@@ -68,6 +69,24 @@ struct RunInfo {
     bin: String,
 }
 
+/// A JSON value that keeps object keys in the order they were read.
+///
+/// `serde_json::Value` sorts object keys, and turning on serde_json's `preserve_order`
+/// feature would also reorder every other piece of JSON we emit (like the manifest schema),
+/// so we round-trip package.json and npm-shrinkwrap.json through this instead.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum OrderedJson {
+    Object(IndexMap<String, OrderedJson>),
+    Array(Vec<OrderedJson>),
+    Other(serde_json::Value),
+}
+
+/// Set a key, keeping its position if it already exists
+fn set_json(obj: &mut IndexMap<String, OrderedJson>, key: &str, val: impl Into<serde_json::Value>) {
+    obj.insert(key.to_owned(), OrderedJson::Other(val.into()));
+}
+
 pub(crate) fn write_npm_project(dist: &DistGraph, info: &NpmInstallerInfo) -> DistResult<()> {
     // First render the dir
     let templates = &dist.templates;
@@ -123,21 +142,30 @@ fn mangle_package_lock(
 
     // Now mangle the package.json with data we want
     let package_lock_src = SourceFile::new(PACKAGE_LOCK, orig_package_lock);
-    let mut package_lock = package_lock_src.deserialize_json::<serde_json::Value>()?;
+    let mut package_lock = package_lock_src.deserialize_json::<IndexMap<String, OrderedJson>>()?;
 
     // top-level details
-    package_lock["name"] = info.npm_package_name.clone().into();
-    package_lock["version"] = info.npm_package_version.clone().into();
+    set_json(&mut package_lock, "name", info.npm_package_name.clone());
+    set_json(
+        &mut package_lock,
+        "version",
+        info.npm_package_version.clone(),
+    );
     // info for inner root package
     // Yes, this is genuinely keyed by the empty string in the actual npm-shrinkwrap.json format.
-    let root_package = &mut package_lock["packages"][""];
-    root_package["name"] = info.npm_package_name.clone().into();
-    root_package["version"] = info.npm_package_version.clone().into();
+    let Some(OrderedJson::Object(packages)) = package_lock.get_mut("packages") else {
+        panic!("npm-shrinkwrap.json template didn't have packages!?");
+    };
+    let Some(OrderedJson::Object(root_package)) = packages.get_mut("") else {
+        panic!("npm-shrinkwrap.json template didn't have a root package!?");
+    };
+    set_json(root_package, "name", info.npm_package_name.clone());
+    set_json(root_package, "version", info.npm_package_version.clone());
     if let Some(val) = info.npm_package_license.clone() {
-        root_package["license"] = val.into();
+        set_json(root_package, "license", val);
     }
     // installer-specific fields
-    root_package["bin"] = platforms.bins_json();
+    set_json(root_package, "bin", platforms.bins_json());
 
     // Commit the new package.json
     let new_package_lock = serde_json::to_string_pretty(&package_lock).expect("serde_json failed");
@@ -158,47 +186,71 @@ fn mangle_package_json(
 
     // Now mangle the package.json with data we want
     let package_json_src = SourceFile::new(PACKAGE_JSON, orig_package_json);
-    let mut package_json = package_json_src.deserialize_json::<serde_json::Value>()?;
+    let mut package_json = package_json_src.deserialize_json::<IndexMap<String, OrderedJson>>()?;
 
     // Basic metadata
-    package_json["name"] = info.npm_package_name.clone().into();
-    package_json["version"] = info.npm_package_version.clone().into();
+    set_json(&mut package_json, "name", info.npm_package_name.clone());
+    set_json(
+        &mut package_json,
+        "version",
+        info.npm_package_version.clone(),
+    );
     if let Some(val) = info.npm_package_desc.clone() {
-        package_json["description"] = val.into();
+        set_json(&mut package_json, "description", val);
     }
     if let Some(val) = info.npm_package_repository_url.clone() {
-        package_json["repository"] = val.into();
+        set_json(&mut package_json, "repository", val);
     }
     if let Some(val) = info.npm_package_homepage_url.clone() {
-        package_json["homepage"] = val.into();
+        set_json(&mut package_json, "homepage", val);
     }
     if let Some(val) = info.npm_package_license.clone() {
-        package_json["license"] = val.into();
+        set_json(&mut package_json, "license", val);
     }
     if let Some(val) = info.npm_package_keywords.clone() {
-        package_json["keywords"] = val.into();
+        set_json(&mut package_json, "keywords", val);
     }
     if info.npm_package_authors.len() > 1 {
-        package_json["contributors"] = info.npm_package_authors.clone().into();
+        set_json(
+            &mut package_json,
+            "contributors",
+            info.npm_package_authors.clone(),
+        );
     } else if !info.npm_package_authors.is_empty() {
-        package_json["author"] = info.npm_package_authors[0].clone().into();
+        set_json(
+            &mut package_json,
+            "author",
+            info.npm_package_authors[0].clone(),
+        );
     }
     // installer-specific fields
-    package_json["bin"] = platforms.bins_json();
+    set_json(&mut package_json, "bin", platforms.bins_json());
     // These two fields are "non-standard" in the package.json format, but the
     // installer expects to find them when it reads its own package.json (with `require`).
     // It's fairly normal to add random stuff to a package.json like this,
     // as it's a format that's infamously ill-defined with minimal validation.
-    package_json["artifactDownloadUrls"] = info.inner.base_urls.clone().into();
-    package_json["supportedPlatforms"] = platforms.platform_support_json();
+    set_json(
+        &mut package_json,
+        "artifactDownloadUrls",
+        info.inner.base_urls.clone(),
+    );
+    set_json(
+        &mut package_json,
+        "supportedPlatforms",
+        platforms.platform_support_json(),
+    );
 
     match info.inner.runtime_conditions.min_glibc_version {
         Some(LibcVersion { major, series }) => {
-            package_json["glibcMinimum"] = glibc_json(major, series)
+            set_json(&mut package_json, "glibcMinimum", glibc_json(major, series))
         }
         _ => {
             let default = GlibcVersion::default();
-            package_json["glibcMinimum"] = glibc_json(default.major, default.series)
+            set_json(
+                &mut package_json,
+                "glibcMinimum",
+                glibc_json(default.major, default.series),
+            )
         }
     }
 
@@ -275,5 +327,32 @@ impl PlatformSummary {
     }
     fn run_js_name_for_bin(&self, bin: &str) -> String {
         format!("run-{bin}.js")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend::templates::TemplateId;
+
+    /// Parsing a template and writing it back out shouldn't reorder its keys
+    fn assert_roundtrip_keeps_order(key: TemplateId) {
+        let templates = Templates::new().unwrap();
+        let src = templates.render_file_to_clean_string(key, &()).unwrap();
+        let parsed = SourceFile::new(key, src.clone())
+            .deserialize_json::<IndexMap<String, OrderedJson>>()
+            .unwrap();
+        let output = serde_json::to_string_pretty(&parsed).unwrap();
+        assert_eq!(output.trim_end(), src.trim_end());
+    }
+
+    #[test]
+    fn package_json_keeps_key_order() {
+        assert_roundtrip_keeps_order(TEMPLATE_INSTALLER_NPM_PACKAGE_JSON);
+    }
+
+    #[test]
+    fn shrinkwrap_keeps_key_order() {
+        assert_roundtrip_keeps_order(TEMPLATE_INSTALLER_NPM_SHRINKWRAP);
     }
 }
