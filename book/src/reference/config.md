@@ -1038,6 +1038,8 @@ These settings are specific to how we publish your packages to package managers 
 
 If you set `publish-prereleases = true`, dist will [publish](#publish-jobs) prerelease versions to package managers such as [homebrew][homebrew-installer] and [npm][npm-installer]. By default, dist will only publish stable versions to avoid polluting your releases. This is especially important for things like Homebrew which don't really have a proper notion of "prereleases" or "literally having more than one published version of a package".
 
+Prereleases published to npm get the `next` [dist-tag](https://docs.npmjs.com/cli/commands/npm-dist-tag) instead of `latest`, so `npm install` keeps giving users your latest stable version.
+
 
 ## hosting settings
 
@@ -1129,6 +1131,7 @@ This means that the following prerelease handling behaviour will **no longer app
 
 * If dist interprets a version as a prerelease, it will [publish it to GitHub Releases](#hosting) as a "prerelease" instead of the "latest" release.
 * dist will not publish prereleases to [Homebrew][homebrew-installer] or [npm][npm-installer] by default.
+* dist will publish prereleases to npm with the `next` dist-tag instead of `latest`.
 
 See also: [`publish-prereleases`](#publish-prereleases)
 
