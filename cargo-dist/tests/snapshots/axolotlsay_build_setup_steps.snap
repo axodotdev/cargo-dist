@@ -4017,6 +4017,10 @@ jobs:
           HW="hello world"
           echo $HW
         shell: "bash"
+      -
+        uses: "some-action-user/no-name-action@v0"
+        with:
+          "input1": "input1"
       - name: Install dist
         run: ${{ matrix.install_dist.run }}
       # Get the dist-manifest

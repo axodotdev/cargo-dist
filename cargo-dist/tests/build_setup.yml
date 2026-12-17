@@ -17,3 +17,6 @@
   run: |
     HW="hello world"
     echo $HW
+- uses: some-action-user/no-name-action@v0
+  with:
+   input1: input1

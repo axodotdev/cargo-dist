@@ -239,7 +239,11 @@ jobs:
         run: rustup update {{{ rust_version }}} --no-self-update && rustup default {{{ rust_version }}}
       {{%- endif %}}
       {{%- for step in github_build_setup %}}
+      {{%- if step.name is not undefined %}}
       - name: {{{ step.name }}}
+      {{%- else %}}
+      -
+      {{%- endif %}}
         {{%- if step.id is not undefined %}}
         id: {{{ step.id }}}
         {{%- endif %}}
