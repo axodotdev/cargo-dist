@@ -1,11 +1,13 @@
 use super::mock::*;
 use crate::announce::{select_tag, AnnouncementTag, TagMode, TagSettings};
-use crate::config::{CiStyle, HostingStyle};
+use crate::config::v1::hosts::github::GithubHostConfig;
+use crate::config::{CiStyle, Config, GithubRepoPair, HostingStyle};
 use crate::host::select_hosting;
-use crate::DistError;
 use crate::{config::ArtifactMode, DistGraphBuilder};
+use crate::{DistError, HostingInfo};
 use axoproject::errors::AxoprojectError;
 use axoproject::{PackageIdx, WorkspaceGraph};
+use cargo_dist_schema::GithubHosting;
 use semver::Version;
 
 fn mock_announce(workspaces: &mut WorkspaceGraph) -> (DistGraphBuilder<'_>, AnnouncementTag) {
@@ -45,6 +47,68 @@ fn github_simple() {
     assert_eq!(hosting.owner, REPO_OWNER);
     assert_eq!(hosting.project, REPO_PROJECT);
     assert_eq!(hosting.source_host, "github");
+}
+
+/// Run compute_hosting with the given github-releases-repo, and return what installers will use
+fn hosting_with_releases_repo(repo: Option<&str>) -> (HostingInfo, GithubHosting) {
+    let mut workspaces = workspace_unified();
+    let (mut graph, announcing) = mock_announce(&mut workspaces);
+    graph.inner.config.hosts.github = Some(GithubHostConfig {
+        repo: repo.map(|repo| repo.parse::<GithubRepoPair>().unwrap()),
+        ..Default::default()
+    });
+    let cfg = Config {
+        tag_settings: TagSettings {
+            needs_coherence: true,
+            tag: TagMode::Infer,
+        },
+        create_hosting: false,
+        artifact_mode: ArtifactMode::All,
+        no_local_paths: true,
+        allow_all_dirty: false,
+        targets: vec![],
+        ci: vec![],
+        installers: vec![],
+        root_cmd: "plan".to_owned(),
+    };
+    graph.compute_hosting(&cfg, &announcing).unwrap();
+
+    let release = graph.manifest.release_by_name(BIN_AXO_NAME).unwrap();
+    let github = release.hosting.github.clone().unwrap();
+    (graph.inner.hosting.unwrap(), github)
+}
+
+#[test]
+fn github_releases_repo() {
+    // releases are published to a different repo than the project's own
+    let (hosting, github) = hosting_with_releases_repo(Some("custom-owner/cool-repo"));
+
+    // Downloads and install receipts should use the repo with the releases
+    assert_eq!(
+        github.artifact_download_path,
+        format!("/custom-owner/cool-repo/releases/download/{BIN_AXO_VER}")
+    );
+    assert_eq!(hosting.repo_path, "/custom-owner/cool-repo");
+    assert_eq!(hosting.owner, "custom-owner");
+    assert_eq!(hosting.project, "cool-repo");
+    // `gh attestation verify --repo` should still use the repo that ran the workflow
+    assert_eq!(github.owner, REPO_OWNER);
+    assert_eq!(github.repo, REPO_PROJECT);
+}
+
+#[test]
+fn github_no_releases_repo() {
+    // releases are published to the project's own repo
+    let (hosting, github) = hosting_with_releases_repo(None);
+
+    assert_eq!(
+        github.artifact_download_path,
+        format!("/{REPO_OWNER}/{REPO_PROJECT}/releases/download/{BIN_AXO_VER}")
+    );
+    assert_eq!(hosting.owner, REPO_OWNER);
+    assert_eq!(hosting.project, REPO_PROJECT);
+    assert_eq!(github.owner, REPO_OWNER);
+    assert_eq!(github.repo, REPO_PROJECT);
 }
 
 #[test]

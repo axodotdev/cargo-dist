@@ -87,9 +87,21 @@ impl<'a> DistGraphBuilder<'a> {
         };
         self.inner.hosting = select_hosting(self.workspaces, announcing, hosting, Some(&ci))?;
         // If we don't think we can host things, don't bother
-        let Some(hosting) = &self.inner.hosting else {
+        let Some(hosting) = &mut self.inner.hosting else {
             return Ok(());
         };
+
+        // Remember the repo the project itself lives in, because that's where the
+        // workflow runs and so where any Github Attestations will be found
+        let source_owner = hosting.owner.clone();
+        let source_repo = hosting.project.clone();
+        // If the Github Release goes to another repo, that's where everything should download from
+        let github_config = self.inner.config.hosts.github.as_ref();
+        if let Some(releases_repo) = github_config.and_then(|github| github.repo.as_ref()) {
+            hosting.repo_path = format!("/{releases_repo}");
+            hosting.owner = releases_repo.owner.clone();
+            hosting.project = releases_repo.repo.clone();
+        }
 
         let create_hosting =
             cfg.create_hosting && std::env::var("CARGO_DIST_MOCK_NETWORKING").is_err();
@@ -141,8 +153,8 @@ impl<'a> DistGraphBuilder<'a> {
                             .github = Some(cargo_dist_schema::GithubHosting {
                             artifact_base_url: hosting.domain.clone(),
                             artifact_download_path: format!("{repo_path}/releases/download/{tag}"),
-                            owner: hosting.owner.clone(),
-                            repo: hosting.project.clone(),
+                            owner: source_owner.clone(),
+                            repo: source_repo.clone(),
                         })
                     }
                 }
