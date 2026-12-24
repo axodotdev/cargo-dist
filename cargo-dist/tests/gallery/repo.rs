@@ -91,6 +91,11 @@ impl TestOptions {
     pub fn shell_user_owned_env(&self, app_name: &str) -> bool {
         self.options(app_name).shell_user_owned_env
     }
+
+    #[cfg(target_family = "unix")]
+    pub fn shell_config_home_needs_quoting(&self, app_name: &str) -> bool {
+        self.options(app_name).shell_config_home_needs_quoting
+    }
 }
 
 #[derive(Debug, Default)]
@@ -106,6 +111,7 @@ pub struct AppOverrides {
     pub bin_aliases: Option<Vec<String>>,
     pub shell_legacy_env_migration: bool,
     pub shell_user_owned_env: bool,
+    pub shell_config_home_needs_quoting: bool,
 }
 
 static EMPTY_OVERRIDES: AppOverrides = AppOverrides {
@@ -117,6 +123,7 @@ static EMPTY_OVERRIDES: AppOverrides = AppOverrides {
     bin_aliases: None,
     shell_legacy_env_migration: false,
     shell_user_owned_env: false,
+    shell_config_home_needs_quoting: false,
 };
 
 impl<'a, Tools> std::ops::Deref for TestContext<'a, Tools> {

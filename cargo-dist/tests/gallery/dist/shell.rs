@@ -63,7 +63,17 @@ impl AppResult {
                 None
             };
 
-            let _output = script.output_checked(|cmd| {
+            // Git Bash keeps the config dir in LOCALAPPDATA, a backslashed Windows path
+            // that often holds a space. This name has both, so unquoted uses of it break
+            // (see #2620).
+            let config_home_needs_quoting = ctx.options.shell_config_home_needs_quoting(app_name);
+            let config_home = if config_home_needs_quoting {
+                tempdir.join(r"C:\Users\Jane Doe")
+            } else {
+                tempdir.join(".config")
+            };
+
+            let output = script.output_checked(|cmd| {
                 let cmd = cmd
                     .env("HOME", &tempdir)
                     .env("ZDOTDIR", &tempdir)
@@ -75,17 +85,18 @@ impl AppResult {
                 if let Some(path) = &seeded_path {
                     cmd.env("PATH", path);
                 }
+                if config_home_needs_quoting {
+                    cmd.env("XDG_CONFIG_HOME", &config_home);
+                }
                 cmd
             })?;
-            // we could theoretically look at the above output and parse out the `source` line...
-
             // Check that the script wrote files where we expected
             let rcfiles = &[
                 // .profile is shared between POSIX and Bash as the default
                 tempdir.join(".profile"),
                 tempdir.join(".zshrc"),
             ];
-            let receipt_file = tempdir.join(format!(".config/{app_name}/{app_name}-receipt.json"));
+            let receipt_file = config_home.join(format!("{app_name}/{app_name}-receipt.json"));
             let expected_bin_dir = Utf8PathBuf::from(expected_bin_dir);
             let bin_dir = tempdir.join(&expected_bin_dir);
             let env_script = if expected_bin_dir
@@ -94,7 +105,7 @@ impl AppResult {
             {
                 bin_dir.parent().unwrap().join("env")
             } else {
-                tempdir.join(format!(".config/{app_name}/env.sh"))
+                config_home.join(format!("{app_name}/env.sh"))
             };
             let fish_env_script = if expected_bin_dir
                 .components()
@@ -102,7 +113,7 @@ impl AppResult {
             {
                 bin_dir.parent().unwrap().join("env.fish")
             } else {
-                tempdir.join(format!(".config/{app_name}/env.fish"))
+                config_home.join(format!("{app_name}/env.fish"))
             };
 
             assert!(bin_dir.exists(), "bin dir wasn't created");
@@ -111,6 +122,15 @@ impl AppResult {
             }
             assert!(env_script.exists(), "env script wasn't created");
             assert!(fish_env_script.exists(), "fish env script wasn't created");
+
+            if config_home_needs_quoting {
+                assert_source_hints_work(
+                    &tempdir,
+                    &output.stdout,
+                    &fish_env_script,
+                    &bin_dir.join(&self.bins[0]),
+                )?;
+            }
 
             if test_legacy_env_migration {
                 assert_legacy_env_migrated(
@@ -398,4 +418,49 @@ fn assert_user_owned_env_preserved(
         "{} no longer sources the user-owned fish env script",
         fish_rcfile
     );
+}
+
+/// Run the `source` commands the installer told the user to run.
+#[cfg(target_family = "unix")]
+fn assert_source_hints_work(
+    home: &Utf8Path,
+    installer_stdout: &[u8],
+    fish_env_script: &Utf8Path,
+    bin_path: &Utf8Path,
+) -> Result<()> {
+    let stdout = String::from_utf8_lossy(installer_stdout);
+    let hint = |shells: &str| {
+        stdout
+            .lines()
+            .find_map(|line| line.trim().strip_suffix(shells))
+            .unwrap_or_else(|| panic!("no {shells} hint in installer output:\n{stdout}"))
+            .trim()
+            .to_owned()
+    };
+    let bash = CommandInfo::new_unchecked("bash", None);
+
+    let bin_name = bin_path.file_name().expect("bin path has no file name");
+    let sh_hint = format!("{} && command -v {bin_name}", hint("(sh, bash, zsh)"));
+    let found = bash.output_checked(|cmd| cmd.arg("-c").arg(&sh_hint).env("HOME", home))?;
+    assert_eq!(
+        String::from_utf8_lossy(&found.stdout).trim(),
+        bin_path.as_str()
+    );
+
+    // fish may not be installed, so only check the argument, which bash unquotes
+    // the same way for these characters
+    let fish_hint = hint("(fish)");
+    let fish_arg = fish_hint
+        .strip_prefix("source ")
+        .expect("fish hint isn't a source command");
+    let printed = bash.output_checked(|cmd| {
+        cmd.arg("-c")
+            .arg(format!("printf '%s\\n' {fish_arg}"))
+            .env("HOME", home)
+    })?;
+    assert_eq!(
+        String::from_utf8_lossy(&printed.stdout),
+        format!("{fish_env_script}\n")
+    );
+    Ok(())
 }
