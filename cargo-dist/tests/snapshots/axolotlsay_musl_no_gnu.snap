@@ -817,8 +817,8 @@ install() {
             say ""
             say "To add $_install_dir_expr to your PATH, either restart your shell or run:"
             say ""
-            say "    source $_env_script_path_expr (sh, bash, zsh)"
-            say "    source $_fish_env_script_path_expr (fish)"
+            say "    source \"$_env_script_path_expr\" (sh, bash, zsh)"
+            say "    source \"$_fish_env_script_path_expr\" (fish)"
         fi
     fi
 
