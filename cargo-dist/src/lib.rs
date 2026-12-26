@@ -749,8 +749,6 @@ fn write_checksum_file(
         use std::fmt::Write;
         writeln!(&mut contents, "{checksum} *{file_path}",).unwrap();
     }
-    // leave a trailing newline
-    contents.push('\n');
 
     axoasset::LocalAsset::write_new(&contents, dest_path)?;
     Ok(())

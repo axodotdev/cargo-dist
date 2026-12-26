@@ -2433,7 +2433,6 @@ try {
 ================ sha256.sum ================
 CENSORED (see https://github.com/axodotdev/cargo-dist/issues/1477)  source.tar.gz
 
-
 ================ axolotlsay-installer.sh ================
 #!/bin/sh
 # shellcheck shell=dash
@@ -4865,7 +4864,6 @@ try {
 
 ================ sha256.sum ================
 CENSORED (see https://github.com/axodotdev/cargo-dist/issues/1477)  source.tar.gz
-
 
 ================ dist-manifest.json ================
 {

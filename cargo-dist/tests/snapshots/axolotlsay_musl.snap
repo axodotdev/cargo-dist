@@ -2679,7 +2679,6 @@ run("axolotlsay");
 CENSORED (see https://github.com/axodotdev/cargo-dist/issues/1477)  axolotlsay-npm-package.tar.gz
 CENSORED (see https://github.com/axodotdev/cargo-dist/issues/1477)  source.tar.gz
 
-
 ================ dist-manifest.json ================
 {
   "dist_version": "CENSORED",
