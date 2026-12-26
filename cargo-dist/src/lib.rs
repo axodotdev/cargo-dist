@@ -740,7 +740,8 @@ fn write_checksum_file(
     // * mode is ` ` for "text" and `*` for "binary" — "text" is for CRLF support, we don't want it.
     // * path is a relative path to the thing being checksummed (usually just a filename)
     //
-    // We also make sure there's a trailing newline as is traditional.
+    // Every line, the last one included, ends with a newline. Don't add another one:
+    // an empty line makes `shasum --strict -c` and Darwin's `sha256sum --strict -c` fail.
     //
     // By following this format we support commands like `sha256sum --check sha256.sum`,
     // both the GNU coreutils and Darwin variants, and also Perl `shasum` utility.
@@ -749,8 +750,6 @@ fn write_checksum_file(
         use std::fmt::Write;
         writeln!(&mut contents, "{checksum} *{file_path}",).unwrap();
     }
-    // leave a trailing newline
-    contents.push('\n');
 
     axoasset::LocalAsset::write_new(&contents, dest_path)?;
     Ok(())
