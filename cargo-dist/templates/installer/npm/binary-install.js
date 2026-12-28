@@ -3,8 +3,10 @@ const {
   existsSync,
   mkdirSync,
   mkdtemp,
+  readFileSync,
   rmSync,
 } = require("fs");
+const { createHash } = require("crypto");
 const { join, sep } = require("path");
 const { spawnSync } = require("child_process");
 const { tmpdir } = require("os");
@@ -208,6 +210,25 @@ class Package {
     return true;
   }
 
+  verifyChecksum(file) {
+    const expected = this.platform.sha256;
+    // dist writes null only for fake builds, which can't know the real checksum
+    if (expected === null) {
+      return;
+    }
+    if (!expected) {
+      throw new Error(`no sha256 checksum to verify ${this.filename} with`);
+    }
+    const actual = createHash("sha256")
+      .update(readFileSync(file))
+      .digest("hex");
+    if (actual !== expected) {
+      throw new Error(
+        `checksum mismatch for ${this.filename}: expected ${expected}, got ${actual}`,
+      );
+    }
+  }
+
   install(suppressLogs = false) {
     if (this.exists()) {
       if (!suppressLogs) {
@@ -239,6 +260,11 @@ class Package {
             const sink = res.pipe(createWriteStream(tempFile));
             sink.on("error", (err) => reject(err));
             sink.on("close", () => {
+              try {
+                this.verifyChecksum(tempFile);
+              } catch (e) {
+                return reject(e);
+              }
               if (/\.tar\.*/.test(this.zipExt)) {
                 const result = spawnSync("tar", [
                   "xf",

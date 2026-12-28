@@ -972,7 +972,7 @@ fn generate_installer(
         InstallerImpl::Powershell(info) => {
             installer::powershell::write_install_ps_script(dist, info)?
         }
-        InstallerImpl::Npm(info) => installer::npm::write_npm_project(dist, info)?,
+        InstallerImpl::Npm(info) => installer::npm::write_npm_project(dist, info, manifest)?,
         InstallerImpl::Homebrew(HomebrewImpl { info, fragments }) => {
             installer::homebrew::write_homebrew_formula(dist, info, fragments, manifest)?
         }

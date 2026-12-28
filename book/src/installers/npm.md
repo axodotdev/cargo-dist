@@ -7,6 +7,8 @@ dist can automatically build and publish [npm](https://www.npmjs.com/) packages 
 The npm package will [fetch][artifact-url] your prebuilt [archives](../artifacts/archives.md) and install your binaries to node_modules, exposing them as commands ("bins") of the package.
 If the package [unambiguously has one true command](https://docs.npmjs.com/cli/v7/commands/npx#description), then the package can be run without specifying one.
 
+The package records the sha256 checksum of each archive, and refuses to install an archive that doesn't match or has no recorded checksum. dist takes the checksum from the manifest of the job that built the archive, or else hashes the archive itself. If it has neither, as when you only run `dist build --artifacts=global` on your own machine, it warns you, and the package it generates won't install.
+
 Note that this is *not* (yet) a feature for publishing an npm package in your workspace. The package described here is generated as part of your release process.
 
 An "installer hint" will be provided that shows how to install via `npm` like so:

@@ -1947,6 +1947,30 @@ install-location = "/opt/axolotlsay"
 }
 
 #[test]
+fn axolotlsay_npm_bad_checksums() -> Result<(), miette::Report> {
+    let test_name = _function_name!();
+    AXOLOTLSAY.run_test(|ctx| {
+        let dist_version = ctx.tools.cargo_dist.version().unwrap();
+        ctx.patch_cargo_toml(format!(r#"
+[workspace.metadata.dist]
+cargo-dist-version = "{dist_version}"
+installers = ["npm"]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
+ci = ["github"]
+unix-archive = ".tar.gz"
+windows-archive = ".tar.gz"
+npm-scope ="@axodotdev"
+"#
+        ))?;
+
+        ctx.cargo_dist_generate(test_name)?;
+        ctx.cargo_dist_build_global(test_name)?
+            .runtest_npm_bad_checksums(&ctx);
+        Ok(())
+    })
+}
+
+#[test]
 fn axolotlsay_checksum_sha3_256() -> Result<(), miette::Report> {
     let test_name = _function_name!();
     AXOLOTLSAY.run_test(|ctx| {

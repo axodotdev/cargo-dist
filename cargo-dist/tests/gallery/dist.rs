@@ -364,6 +364,13 @@ impl<'a> TestContext<'a, Tools> {
 }
 
 impl DistResult {
+    /// Checks that the npm package won't install archives with bad checksums
+    pub fn runtest_npm_bad_checksums(&self, ctx: &TestContext<Tools>) {
+        for app in &self.apps {
+            app.runtest_npm_bad_checksums(ctx);
+        }
+    }
+
     /// check_all but for when you don't expect the installers to run properly (due to hosting)
     pub fn check_all_no_ruin(
         &self,
