@@ -2,8 +2,9 @@
 
 use axoasset::{LocalAsset, SourceFile};
 use camino::{Utf8Path, Utf8PathBuf};
-use cargo_dist_schema::{ArtifactId, GlibcVersion, TripleName};
+use cargo_dist_schema::{ArtifactId, ChecksumValue, DistManifest, GlibcVersion, TripleName};
 use serde::Serialize;
+use tracing::warn;
 
 use super::InstallerInfo;
 use crate::{
@@ -11,7 +12,9 @@ use crate::{
         Templates, TEMPLATE_INSTALLER_NPM, TEMPLATE_INSTALLER_NPM_PACKAGE_JSON,
         TEMPLATE_INSTALLER_NPM_RUN_JS, TEMPLATE_INSTALLER_NPM_SHRINKWRAP,
     },
+    config::ChecksumStyle,
     errors::DistResult,
+    generate_checksum,
     platform::LibcVersion,
     DistGraph, SortedMap, SortedSet,
 };
@@ -53,7 +56,19 @@ type PackageJsonPlatforms = SortedMap<TripleName, PackageJsonPlatform>;
 struct PackageJsonPlatform {
     artifact_name: ArtifactId,
     bins: SortedMap<String, String>,
+    /// Left out when a real build has no checksum, which the installer treats as an error
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sha256: Option<PackageJsonChecksum>,
     zip_ext: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+enum PackageJsonChecksum {
+    Known(ChecksumValue),
+    /// Written as `null`, which tells the installer to skip verification. Fake builds need
+    /// this because they checksum placeholders, not the archives the installer downloads.
+    FakeBuild,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -68,11 +83,15 @@ struct RunInfo {
     bin: String,
 }
 
-pub(crate) fn write_npm_project(dist: &DistGraph, info: &NpmInstallerInfo) -> DistResult<()> {
+pub(crate) fn write_npm_project(
+    dist: &DistGraph,
+    info: &NpmInstallerInfo,
+    manifest: &DistManifest,
+) -> DistResult<()> {
     // First render the dir
     let templates = &dist.templates;
     let mut files = templates.render_dir_to_clean_strings(TEMPLATE_INSTALLER_NPM, info)?;
-    let platforms = platforms(info);
+    let platforms = platforms(dist, info, manifest)?;
     mangle_run_js(templates, &platforms, &mut files)?;
     mangle_package_json(templates, info, &platforms, &mut files)?;
     if info.create_shrinkwrap {
@@ -217,7 +236,33 @@ fn glibc_json(major: u64, series: u64) -> serde_json::Value {
     serde_json::to_value(&map).expect("serde_json failed")
 }
 
-fn platforms(info: &NpmInstallerInfo) -> PlatformSummary {
+fn archive_checksum(
+    archive: &ArtifactId,
+    manifest: &DistManifest,
+    dist_dir: &Utf8Path,
+) -> DistResult<Option<ChecksumValue>> {
+    let style = ChecksumStyle::Sha256;
+    // dist records a sha256 for every archive it builds, whatever the `checksum` setting is
+    let recorded = manifest
+        .artifacts
+        .get(archive)
+        .and_then(|artifact| artifact.checksums.get(style.ext()));
+    if let Some(checksum) = recorded {
+        return Ok(Some(checksum.clone()));
+    }
+    // Custom build jobs can upload archives without a manifest that describes them
+    let path = dist_dir.join(archive.as_str());
+    if path.exists() {
+        return generate_checksum(&style, &path).map(Some);
+    }
+    Ok(None)
+}
+
+fn platforms(
+    dist: &DistGraph,
+    info: &NpmInstallerInfo,
+    manifest: &DistManifest,
+) -> DistResult<PlatformSummary> {
     let mut output = PlatformSummary::default();
     for archive in &info.inner.artifacts {
         let target = archive.target_triple.clone();
@@ -247,14 +292,26 @@ fn platforms(info: &NpmInstallerInfo) -> PlatformSummary {
             }
         }
 
+        let sha256 = if dist.local_builds_are_lies {
+            Some(PackageJsonChecksum::FakeBuild)
+        } else {
+            archive_checksum(&archive.id, manifest, &dist.dist_dir)?.map(PackageJsonChecksum::Known)
+        };
+        if sha256.is_none() {
+            warn!(
+                "no checksum for {}: the npm package will fail to install on {target}",
+                archive.id
+            );
+        }
         let platform = PackageJsonPlatform {
             artifact_name: archive.id.clone(),
             bins,
+            sha256,
             zip_ext: archive.zip_style.ext().to_owned(),
         };
         output.platforms.insert(target, platform);
     }
-    output
+    Ok(output)
 }
 
 impl PlatformSummary {
@@ -275,5 +332,78 @@ impl PlatformSummary {
     }
     fn run_js_name_for_bin(&self, bin: &str) -> String {
         format!("run-{bin}.js")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ARCHIVE: &str = "app-x86_64-pc-windows-msvc.zip";
+
+    fn manifest(checksums: serde_json::Value) -> DistManifest {
+        serde_json::from_value(serde_json::json!({
+            "artifacts": { ARCHIVE: { "kind": "executable-zip", "checksums": checksums } }
+        }))
+        .unwrap()
+    }
+
+    fn checksum(manifest: &DistManifest, dist_dir: &Utf8Path) -> Option<String> {
+        let archive = ArtifactId::new(ARCHIVE.to_owned());
+        archive_checksum(&archive, manifest, dist_dir)
+            .unwrap()
+            .map(|checksum| checksum.to_string())
+    }
+
+    fn dist_dir_with_archive() -> (temp_dir::TempDir, Utf8PathBuf) {
+        let tmp = temp_dir::TempDir::new().unwrap();
+        let dist_dir = Utf8PathBuf::from_path_buf(tmp.path().to_owned()).unwrap();
+        LocalAsset::write_new("abc", dist_dir.join(ARCHIVE)).unwrap();
+        (tmp, dist_dir)
+    }
+
+    fn package_json(sha256: Option<PackageJsonChecksum>) -> serde_json::Value {
+        serde_json::to_value(PackageJsonPlatform {
+            artifact_name: ArtifactId::new(ARCHIVE.to_owned()),
+            bins: SortedMap::new(),
+            sha256,
+            zip_ext: ".zip".to_owned(),
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn prefers_the_recorded_sha256() {
+        let (_tmp, dist_dir) = dist_dir_with_archive();
+        let manifest = manifest(serde_json::json!({ "sha256": "recorded", "sha512": "other" }));
+        assert_eq!(checksum(&manifest, &dist_dir).unwrap(), "recorded");
+    }
+
+    #[test]
+    fn hashes_an_archive_without_a_recorded_sha256() {
+        let (_tmp, dist_dir) = dist_dir_with_archive();
+        let sha256_of_abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+        let other_style = manifest(serde_json::json!({ "sha512": "other" }));
+        assert_eq!(checksum(&other_style, &dist_dir).unwrap(), sha256_of_abc);
+
+        let unlisted = serde_json::from_str("{}").unwrap();
+        assert_eq!(checksum(&unlisted, &dist_dir).unwrap(), sha256_of_abc);
+    }
+
+    #[test]
+    fn has_no_sha256_without_a_record_or_an_archive() {
+        let tmp = temp_dir::TempDir::new().unwrap();
+        let dist_dir = Utf8Path::from_path(tmp.path()).unwrap();
+        assert_eq!(checksum(&manifest(serde_json::json!({})), dist_dir), None);
+    }
+
+    #[test]
+    fn package_json_tells_missing_checksums_from_fake_builds() {
+        assert_eq!(package_json(None).get("sha256"), None);
+        assert_eq!(
+            package_json(Some(PackageJsonChecksum::FakeBuild)).get("sha256"),
+            Some(&serde_json::Value::Null)
+        );
     }
 }

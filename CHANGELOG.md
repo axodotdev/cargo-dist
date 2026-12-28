@@ -4,6 +4,10 @@
 
 dist now supports native `aarch64-pc-windows-msvc` by default for [`github` backends](https://github.com/actions/runner-images/blob/main/images/windows/Windows11-Arm64-Readme.md).
 
+## npm installer checksums
+
+The npm installer now verifies the sha256 checksum of the archive it downloads before unpacking it, and fails the install if the checksum doesn't match or is missing.
+
 
 # Version 0.34.0 (2026-11-01)
 

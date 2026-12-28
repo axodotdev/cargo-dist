@@ -4,10 +4,7 @@ impl AppResult {
     // Runs the installer script in the system's Homebrew installation
     #[allow(unused_variables)]
     pub fn runtest_npm_installer(&self, ctx: &TestContext<Tools>) -> Result<()> {
-        if !std::env::var(ENV_RUIN_ME)
-            .map(|s| s == "npm" || s == "all")
-            .unwrap_or(false)
-        {
+        if !npm_runtests_enabled() {
             return Ok(());
         }
 
@@ -39,6 +36,12 @@ impl AppResult {
         let parent = repo_dir.parent().unwrap();
 
         let tempdir = parent.join(format!("{repo_id}__{test_name}"));
+        let installable_path = parent.join(format!("{repo_id}__{test_name}-npm-package.tar.gz"));
+        // These tests build the package without the archives it downloads, so dist can't record
+        // their checksums and the installer would rightly refuse to install them
+        let skip_check = Some(serde_json::Value::Null);
+        set_checksums(&package_tarball_path, &installable_path, skip_check);
+        let package_tarball_path = installable_path;
 
         runtest_npm(
             &ctx.tools.npm,
@@ -70,6 +73,41 @@ impl AppResult {
 
         Ok(())
     }
+
+    /// Checks that installing fails when the archive's checksum is wrong or missing
+    pub fn runtest_npm_bad_checksums(&self, ctx: &TestContext<Tools>) {
+        if !npm_runtests_enabled() {
+            return;
+        }
+        let Some(npm) = &ctx.tools.npm else { return };
+        let package = self.npm_installer_package_path.as_deref().unwrap();
+        let parent = ctx.repo_dir.parent().unwrap();
+        let tempdir = parent.join(format!("{}__{}", ctx.repo_id, self.test_name));
+        let patched = parent.join(format!("{}-npm-package.tar.gz", self.test_name));
+
+        let wrong = Some(serde_json::Value::from("0".repeat(64)));
+        for (checksum, expected_error) in [
+            (wrong, "checksum mismatch"),
+            (None, "no sha256 checksum to verify"),
+        ] {
+            clear_tempdir(&tempdir);
+            set_checksums(package, &patched, checksum);
+            let error = install_tarball_package(npm, &tempdir, &patched)
+                .expect_err("installed an archive with a bad checksum");
+            assert!(
+                error
+                    .chain()
+                    .any(|cause| cause.to_string().contains(expected_error)),
+                "expected {expected_error:?}, got {error:?}"
+            );
+        }
+    }
+}
+
+fn npm_runtests_enabled() -> bool {
+    std::env::var(ENV_RUIN_ME)
+        .map(|s| s == "npm" || s == "all")
+        .unwrap_or(false)
 }
 
 fn runtest_yarn(
@@ -153,6 +191,45 @@ fn runtest_npm(
     lint_package(npm, &package_dir, scope, app_name)?;
 
     Ok(())
+}
+
+/// Copy the package with every platform's `sha256` replaced, or removed if it's `None`
+fn set_checksums(src: &Utf8Path, dest: &Utf8Path, sha256: Option<serde_json::Value>) {
+    use std::io::Read;
+
+    let gz = flate2::read::GzDecoder::new(std::fs::File::open(src).unwrap());
+    let mut package = tar::Archive::new(gz);
+    let gz = flate2::write::GzEncoder::new(
+        std::fs::File::create(dest).unwrap(),
+        flate2::Compression::fast(),
+    );
+    let mut patched = tar::Builder::new(gz);
+
+    for entry in package.entries().unwrap() {
+        let mut entry = entry.unwrap();
+        let path = entry.path().unwrap().into_owned();
+        let mut header = entry.header().clone();
+        let mut contents = Vec::new();
+        entry.read_to_end(&mut contents).unwrap();
+        if path.ends_with("package.json") {
+            let mut json: serde_json::Value = serde_json::from_slice(&contents).unwrap();
+            for platform in json["supportedPlatforms"]
+                .as_object_mut()
+                .unwrap()
+                .values_mut()
+            {
+                let platform = platform.as_object_mut().unwrap();
+                platform.remove("sha256");
+                platform.extend(sha256.clone().map(|value| ("sha256".to_owned(), value)));
+            }
+            contents = serde_json::to_vec_pretty(&json).unwrap();
+            header.set_size(contents.len() as u64);
+        }
+        patched
+            .append_data(&mut header, path, &contents[..])
+            .unwrap();
+    }
+    patched.into_inner().unwrap().finish().unwrap();
 }
 
 fn clear_tempdir(tempdir: &Utf8Path) {

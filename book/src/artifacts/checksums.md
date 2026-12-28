@@ -6,6 +6,8 @@ By default dist will generate a matching checksum file for each [archive][] it g
 
 The homebrew installer actually ignores your checksum setting and always uses sha256 hashes that are baked into it, as required by homebrew itself.
 
+The npm installer also always uses baked-in sha256 hashes. It checks the archive it downloads before unpacking it, and the install fails if the hash doesn't match or is missing.
+
 Updating the other fetching installers to use these checksums is [still a work in progress][issue-checksum-backlog].
 
 > since 0.24.0
