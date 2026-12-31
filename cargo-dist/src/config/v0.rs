@@ -439,6 +439,10 @@ pub struct DistMetadata {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub github_action_commits: Option<SortedMap<String, String>>,
 
+    /// Whether the release workflow should also run on merge queue (`merge_group`) events
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub github_merge_queue: Option<bool>,
+
     /// Aliases to install binaries as
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bin_aliases: Option<SortedMap<String, Vec<String>>>,
@@ -574,6 +578,7 @@ impl DistMetadata {
             github_custom_runners: _,
             github_custom_job_permissions: _,
             github_action_commits: _,
+            github_merge_queue: _,
             bin_aliases: _,
             tag_namespace: _,
             install_updater: _,
@@ -684,6 +689,7 @@ impl DistMetadata {
             github_custom_runners,
             github_custom_job_permissions,
             github_action_commits,
+            github_merge_queue,
             bin_aliases,
             tag_namespace,
             install_updater,
@@ -820,6 +826,9 @@ impl DistMetadata {
         }
         if github_action_commits.is_some() {
             warn!("package.metadata.dist.github-action-commits is set, but this is only accepted in workspace.metadata (value is being ignored): {}", package_manifest_path);
+        }
+        if github_merge_queue.is_some() {
+            warn!("package.metadata.dist.github-merge-queue is set, but this is only accepted in workspace.metadata (value is being ignored): {}", package_manifest_path);
         }
         if github_custom_runners.is_some() {
             warn!("package.metadata.dist.github-custom-runners is set, but this is only accepted in workspace.metadata (value is being ignored): {}", package_manifest_path);

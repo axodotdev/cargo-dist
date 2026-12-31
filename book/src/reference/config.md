@@ -101,6 +101,7 @@ We're currently in the middle of [a major config migration](https://github.com/a
     * [`github-custom-runners`](#github-custom-runners)
     * [`github-build-setup`](#github-build-setup)
     * [`github-action-commits`](#github-action-commits)
+    * [`github-merge-queue`](#github-merge-queue)
 * [custom ci jobs](#custom-ci-jobs)
     * [`plan-jobs`](#plan-jobs)
     * [`local-artifacts-jobs`](#local-artifacts-jobs)
@@ -1550,6 +1551,27 @@ In addition to defining runners for a target, it's also possible to specify a ru
 Allows overriding which version of a GitHub Action to use. This can be useful to replace the default set of tags used by dist with a specific pinned set of commits.
 
 
+#### `github-merge-queue`
+
+> <span style="float:right">since 0.35.0<br>[global-only][]</span>
+> [📖 read the ci customization guide!][github-ci] \
+> default = `false`
+>
+> *in your dist-workspace.toml or dist.toml:*
+> ```toml
+> [dist]
+> github-merge-queue = true
+> ```
+
+Also run the release workflow on [merge queue][github-merge-queue] (`merge_group`) events. Its jobs (such as `plan`) can then be required status checks in a repository that uses a merge queue.
+
+A merge queue run behaves like a pull request run, as configured by [`pr-run-mode`](#pr-run-mode), except that custom [`host-jobs`](#host-jobs) are skipped. It never publishes a release: it doesn't create a tag, host, publish, or announce. With `pr-run-mode = "upload"` it builds and uploads artifacts just like a pull request does. Build steps such as Windows signing and, with [`github-attestations-phase = "build-local-artifacts"`](#github-attestations-phase), attestations still run.
+
+This setting has no effect if `pr-run-mode = "skip"`, since pull request runs are disabled entirely.
+
+**NOTE**: in tag-push and `release-branch` mode, don't add a `merge_group` trigger to the generated workflow by hand. Without this setting, those modes treat every event that isn't a pull request as a release. A merge queue run would then try to publish one. With [`dispatch-releases`](#dispatch-releases), only a dispatch with a tag other than `dry-run` publishes.
+
+
 ### custom ci jobs
 
 These settings all similarly extend [your dist GitHub CI][github-ci] with custom jobs to run at specific steps of the release process, which looks like:
@@ -2026,6 +2048,7 @@ When you override a package-local setting, the workspace value will be discarded
 [axoupdater]: https://github.com/axodotdev/axoupdater
 [updater]: ../installers/updater.md
 [github-workflow-step]: https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsid
+[github-merge-queue]: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue
 
 [global-only]: #setting-availabilities
 [package-only]: #setting-availabilities

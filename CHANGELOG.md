@@ -4,6 +4,10 @@
 
 dist now supports native `aarch64-pc-windows-msvc` by default for [`github` backends](https://github.com/actions/runner-images/blob/main/images/windows/Windows11-Arm64-Readme.md).
 
+## GitHub merge queue support
+
+The new [`github-merge-queue = true`](https://axodotdev.github.io/cargo-dist/book/reference/config.html#github-merge-queue) setting adds a `merge_group` trigger to the generated release workflow. Its jobs can then be required checks in repositories that use a merge queue. Merge queue runs behave like pull request runs and never publish a release.
+
 
 # Version 0.34.0 (2026-11-01)
 

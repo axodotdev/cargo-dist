@@ -524,6 +524,7 @@ fn get_new_dist_metadata(
             github_releases_repo: None,
             github_releases_submodule_path: None,
             github_action_commits: None,
+            github_merge_queue: None,
             github_release: None,
             pr_run_mode: None,
             allow_dirty: None,
@@ -1033,6 +1034,7 @@ fn apply_dist_to_metadata(metadata: &mut toml_edit::Item, meta: &DistMetadata) {
         github_releases_repo,
         github_releases_submodule_path,
         pr_run_mode,
+        github_merge_queue,
         allow_dirty,
         ssldotcom_windows_sign,
         azure_windows_sign,
@@ -1393,6 +1395,13 @@ fn apply_dist_to_metadata(metadata: &mut toml_edit::Item, meta: &DistMetadata) {
         "pr-run-mode",
         "# Which actions to run on pull requests\n",
         pr_run_mode.as_ref().map(|m| m.to_string()),
+    );
+
+    apply_optional_value(
+        table,
+        "github-merge-queue",
+        "# Whether to also run the release workflow on merge queue events\n",
+        *github_merge_queue,
     );
 
     apply_string_list(
