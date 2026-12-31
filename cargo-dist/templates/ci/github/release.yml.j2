@@ -65,6 +65,9 @@ permissions:
 on:
   {{%- if pr_run_mode != "skip" %}}
   pull_request:
+  {{%- if github_merge_queue %}}
+  merge_group:
+  {{%- endif %}}
   {{%- endif %}}
   {{%- if dispatch_releases %}}
   workflow_dispatch:
@@ -87,6 +90,12 @@ concurrency:
     tags:
       - '{{%- if tag_namespace %}}{{{ tag_namespace | safe }}}{{%- endif %}}**[0-9]+.[0-9]+.[0-9]+*'
   {{%- endif %}}
+{{%- set merge_queue_trigger = github_merge_queue and pr_run_mode != "skip" %}}
+{{%- if merge_queue_trigger %}}{{# merge_group runs must behave like pull_request runs: never publish or tag #}}
+  {{%- set not_pr_event = "!github.event.pull_request && !github.event.merge_group" %}}
+{{%- else %}}
+  {{%- set not_pr_event = "!github.event.pull_request" %}}
+{{%- endif %}}
 
 jobs:
   # Run 'dist plan' (or host) to determine what tasks we need to do
@@ -101,11 +110,11 @@ jobs:
       {{%- elif release_branch %}}
       tag: ${{ steps.plan.outputs.tag }}
       tag-flag: ${{ steps.plan.outputs.tag-flag }}
-      publishing: ${{ !github.event.pull_request }}
+      publishing: ${{ {{{ not_pr_event | safe }}} }}
       {{%- else %}}
-      tag: ${{ !github.event.pull_request && github.ref_name || '' }}
-      tag-flag: ${{ !github.event.pull_request && format('--tag={0}', github.ref_name) || '' }}
-      publishing: ${{ !github.event.pull_request }}
+      tag: ${{ {{{ not_pr_event | safe }}} && github.ref_name || '' }}
+      tag-flag: ${{ {{{ not_pr_event | safe }}} && format('--tag={0}', github.ref_name) || '' }}
+      publishing: ${{ {{{ not_pr_event | safe }}} }}
       {{%- endif %}}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -137,8 +146,8 @@ jobs:
         run: |
           dist
           {{%- if dispatch_releases %}} ${{ (inputs.tag && inputs.tag != 'dry-run' && format('host --steps=create --tag={0}', inputs.tag))
-          {{%- elif release_branch %}} ${{ (!github.event.pull_request && 'host --steps=create --tag=timestamp --force-tag')
-          {{%- else %}} ${{ (!github.event.pull_request && format('host --steps=create --tag={0}', github.ref_name))
+          {{%- elif release_branch %}} ${{ ({{{ not_pr_event | safe }}} && 'host --steps=create --tag=timestamp --force-tag')
+          {{%- else %}} ${{ ({{{ not_pr_event | safe }}} && format('host --steps=create --tag={0}', github.ref_name))
           {{%- endif %}}
           {{{- " || 'plan' }} --output-format=json > plan-dist-manifest.json" | safe }}}
           echo "dist ran successfully"
@@ -671,6 +680,10 @@ jobs:
     {{%- for job in global_artifacts_jobs %}}
       - custom-{{{ job.name|safe }}}
     {{%- endfor %}}
+    {{%- if merge_queue_trigger %}}
+    # custom host jobs may host or publish, so never run them for a merge queue
+    if: ${{ needs.plan.outputs.publishing == 'true' || github.event_name != 'merge_group' }}
+    {{%- endif %}}
     uses: $/.github/workflows/{{{ job.name|safe }}}.yml
     with:
       plan: ${{ needs.plan.outputs.val }}

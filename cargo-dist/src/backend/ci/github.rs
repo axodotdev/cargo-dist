@@ -70,6 +70,8 @@ pub struct GithubCiInfo {
     pub artifacts_matrix: cargo_dist_schema::GithubMatrix,
     /// What kind of job to run on pull request
     pub pr_run_mode: cargo_dist_schema::PrRunMode,
+    /// Whether to also run on merge queue (`merge_group`) events, treated like pull requests
+    pub github_merge_queue: bool,
     /// global task
     pub global_task: GithubGlobalJobConfig,
     /// How to install dist in the Windows signing job
@@ -229,6 +231,10 @@ impl GithubCiInfo {
         let macos_sign = dist.config.builds.macos_sign;
         let tag_namespace = ci_config.tag_namespace.clone();
         let pr_run_mode = ci_config.pr_run_mode;
+        let github_merge_queue = ci_config.merge_queue;
+        if github_merge_queue && pr_run_mode == cargo_dist_schema::PrRunMode::Skip {
+            warn!("github-merge-queue is set, but pr-run-mode is \"skip\", so no merge_group trigger will be generated\n  consider removing github-merge-queue or changing pr-run-mode");
+        }
 
         let github_release = GithubReleaseInfo::new(dist)?;
         let mut dependencies = SystemDependencies::default();
@@ -416,6 +422,7 @@ impl GithubCiInfo {
             post_announce_jobs,
             artifacts_matrix: GithubMatrix { include: tasks },
             pr_run_mode,
+            github_merge_queue,
             global_task,
             dist_install_for_signing,
             ssldotcom_windows_sign,

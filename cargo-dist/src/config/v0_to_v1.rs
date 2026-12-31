@@ -72,6 +72,7 @@ impl DistMetadata {
             github_releases_submodule_path,
             github_release,
             github_action_commits,
+            github_merge_queue,
             ssldotcom_windows_sign,
             azure_windows_sign,
             macos_sign,
@@ -169,11 +170,18 @@ impl DistMetadata {
         });
 
         // CI
+        // `github-merge-queue = true` does nothing when PR runs are skipped, so then it must not be
+        // what turns on GitHub CI (it's still applied, and warned about, if GitHub CI is enabled).
+        // An explicit `false` is the default, so it never needs a GitHub layer of its own.
+        let github_merge_queue_needs_layer = github_merge_queue == Some(true)
+            && (pr_run_mode != Some(cargo_dist_schema::PrRunMode::Skip)
+                || ci.as_ref().is_some_and(|ci| ci.contains(&CiStyle::Github)));
         let github_ci_layer = list_to_bool_layer(is_global, &ci, CiStyle::Github, || {
             if github_custom_runners.is_some()
                 || github_custom_job_permissions.is_some()
                 || github_build_setup.is_some()
                 || github_action_commits.is_some()
+                || github_merge_queue_needs_layer
             {
                 Some(GithubCiLayer {
                     common: CommonCiLayer::default(),
@@ -181,6 +189,7 @@ impl DistMetadata {
                     permissions: github_custom_job_permissions,
                     build_setup: github_build_setup,
                     action_commits: github_action_commits,
+                    merge_queue: github_merge_queue,
                 })
             } else {
                 None
@@ -456,5 +465,53 @@ where
         None
     } else {
         Some(BoolOr::Bool(is_in_list))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn github_merge_queue_false_matches_omitted() {
+        let omitted = DistMetadata {
+            ci: Some(vec![]),
+            ..Default::default()
+        };
+        let explicit_false = DistMetadata {
+            github_merge_queue: Some(false),
+            ..omitted.clone()
+        };
+        for is_global in [true, false] {
+            assert_eq!(
+                serde_json::to_value(explicit_false.to_toml_layer(is_global)).unwrap(),
+                serde_json::to_value(omitted.to_toml_layer(is_global)).unwrap(),
+            );
+        }
+    }
+
+    #[test]
+    fn github_merge_queue_with_pr_run_mode_skip_does_not_enable_github_ci() {
+        let omitted = DistMetadata {
+            ci: Some(vec![]),
+            pr_run_mode: Some(cargo_dist_schema::PrRunMode::Skip),
+            ..Default::default()
+        };
+        let enabled = DistMetadata {
+            github_merge_queue: Some(true),
+            ..omitted.clone()
+        };
+        assert_eq!(
+            serde_json::to_value(enabled.to_toml_layer(true)).unwrap(),
+            serde_json::to_value(omitted.to_toml_layer(true)).unwrap(),
+        );
+
+        // If GitHub CI is enabled anyway, the value is kept so dist can warn about it
+        let github_ci = DistMetadata {
+            ci: Some(vec![CiStyle::Github]),
+            ..enabled
+        };
+        let layer = serde_json::to_value(github_ci.to_toml_layer(true)).unwrap();
+        assert_eq!(layer["ci"]["github"]["merge-queue"], true);
     }
 }

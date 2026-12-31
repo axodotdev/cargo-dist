@@ -32,6 +32,10 @@ pub struct GithubCiLayer {
     /// Use these commits for actions
     #[serde(skip_serializing_if = "Option::is_none")]
     pub action_commits: Option<SortedMap<String, String>>,
+
+    /// Whether to also run the release workflow on merge queue (`merge_group`) events
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merge_queue: Option<bool>,
 }
 
 /// github ci config (final)
@@ -51,6 +55,9 @@ pub struct GithubCiConfig {
 
     /// Use these commits for github actions
     pub action_commits: SortedMap<String, String>,
+
+    /// Whether to also run the release workflow on merge queue (`merge_group`) events
+    pub merge_queue: bool,
 }
 
 impl GithubCiConfig {
@@ -62,6 +69,7 @@ impl GithubCiConfig {
             permissions: Default::default(),
             action_commits: Default::default(),
             build_setup: None,
+            merge_queue: false,
         }
     }
 }
@@ -76,6 +84,7 @@ impl ApplyLayer for GithubCiConfig {
             permissions,
             build_setup,
             action_commits,
+            merge_queue,
         }: Self::Layer,
     ) {
         self.common.apply_layer(common);
@@ -144,6 +153,7 @@ impl ApplyLayer for GithubCiConfig {
         self.permissions.apply_val(permissions);
         self.build_setup.apply_opt(build_setup);
         self.action_commits.apply_val(action_commits);
+        self.merge_queue.apply_val(merge_queue);
     }
 }
 impl ApplyLayer for GithubCiLayer {
@@ -156,6 +166,7 @@ impl ApplyLayer for GithubCiLayer {
             permissions,
             build_setup,
             action_commits,
+            merge_queue,
         }: Self::Layer,
     ) {
         self.common.apply_layer(common);
@@ -163,6 +174,7 @@ impl ApplyLayer for GithubCiLayer {
         self.permissions.apply_opt(permissions);
         self.build_setup.apply_opt(build_setup);
         self.action_commits.apply_opt(action_commits);
+        self.merge_queue.apply_opt(merge_queue);
     }
 }
 
