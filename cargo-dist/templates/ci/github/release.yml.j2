@@ -471,7 +471,7 @@ jobs:
           path: |
             ${{ steps.cargo-dist.outputs.paths }}
             {{%- if need_cargo_cyclonedx %}}
-            ${{ steps.cargo-cyclonedx.output.paths }}
+            ${{ steps.cargo-cyclonedx.outputs.paths }}
             {{%- endif %}}
             ${{ env.BUILD_MANIFEST_NAME }}
 
